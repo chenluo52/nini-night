@@ -546,12 +546,12 @@ footer a{text-decoration:underline;text-underline-offset:4px}
 </script>
 
 <script>
-/* 宣传片：1080p HLS 分片流（边下边播、首片即出画面、可自由拖动） */
+/* 宣传片：1080p HLS 分片流（浏览器原生优先，出画面快；不支持时由 hls.js 接管） */
 (function(){
   var reel = document.querySelector('video.reel');
   if(!reel) return;
   var SRC = 'assets/hls/index.m3u8';
-  var started = false, hls = null, retried = false;
+  var mode = null, hls = null, retried = false;
 
   function play(){
     var p = reel.play();
@@ -559,17 +559,18 @@ footer a{text-decoration:underline;text-underline-offset:4px}
   }
 
   function useNative(){
-    if(started) return;
-    started = true;
+    mode = 'native';
     reel.src = SRC;
     reel.addEventListener('loadedmetadata', play, { once: true });
   }
 
   function useHls(){
-    if(started) return;
-    started = true;
     var H = window.Hls;
-    hls = new H({ maxBufferLength: 24, maxMaxBufferLength: 48, capLevelToPlayerSize: true, enableWorker: true });
+    if(!H || !H.isSupported()) return;
+    mode = 'hls';
+    reel.removeAttribute('src');
+    try { reel.load(); } catch(e) {}
+    hls = new H({ maxBufferLength: 30, maxMaxBufferLength: 60, capLevelToPlayerSize: true });
     hls.loadSource(SRC);
     hls.attachMedia(reel);
     hls.on(H.Events.MANIFEST_PARSED, play);
@@ -581,22 +582,23 @@ footer a{text-decoration:underline;text-underline-offset:4px}
     window.__hls = hls;
   }
 
-  function pick(){
-    if(started) return;
-    if(window.Hls && window.Hls.isSupported()) useHls();
-    else if(reel.canPlayType('application/vnd.apple.mpegurl')) useNative();
-  }
-
-  if(window.Hls){
-    pick();
-  } else {
+  function ensureHlsThen(fn){
+    if(window.Hls){ fn(); return; }
     var s = document.createElement('script');
     s.src = 'assets/hls.min.js';
-    s.onload = pick;
-    s.onerror = function(){ if(!started) useNative(); };
+    s.onload = fn;
+    s.onerror = function(){};
     document.head.appendChild(s);
-    setTimeout(function(){ if(!started){ if(window.Hls) pick(); else useNative(); } }, 2500);
+    setTimeout(fn, 2500);
   }
+
+  if(reel.canPlayType('application/vnd.apple.mpegurl')) useNative();
+  else ensureHlsThen(useHls);
+
+  // 原生 HLS 3.5 秒还没出画面（部分浏览器只是"声称支持"）→ 交给 hls.js
+  setTimeout(function(){
+    if(mode === 'native' && reel.readyState < 1) ensureHlsThen(useHls);
+  }, 3500);
 })();
 </script>
 </body>
