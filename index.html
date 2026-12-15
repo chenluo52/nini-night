@@ -346,7 +346,6 @@ footer a{text-decoration:underline;text-underline-offset:4px}
   <div>片长 1′43″ · 出品 陈昱霖 · 页面：首页 / 故事 / 惠山泥人 / 泥泥眼中的无锡 / 现代无锡实拍 / <a href="制作说明.html" style="text-decoration:underline;text-underline-offset:4px">制作说明</a></div>
 </footer>
 
-<script src="assets/hls.min.js"></script>
 <script>
 (function(){
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -552,41 +551,51 @@ footer a{text-decoration:underline;text-underline-offset:4px}
   var reel = document.querySelector('video.reel');
   if(!reel) return;
   var SRC = 'assets/hls/index.m3u8';
-  var retried = false;
+  var started = false, hls = null, retried = false;
 
-  function tryPlay(){
+  function play(){
     var p = reel.play();
-    if(p && p.catch) p.catch(function(){ /* 自动播放被浏览器拦截时，等用户点播放 */ });
+    if(p && p.catch) p.catch(function(){ /* 自动播放被拦截时，等待用户点播放 */ });
   }
 
-  // 优先 hls.js（Chrome/Edge/Firefox），Safari 才走原生 HLS
-  var H = window.Hls;
-  if(H && H.isSupported()){
-    var hls = new H({
-      maxBufferLength: 24,
-      maxMaxBufferLength: 48,
-      capLevelToPlayerSize: true,
-      enableWorker: true
-    });
+  function useNative(){
+    if(started) return;
+    started = true;
+    reel.src = SRC;
+    reel.addEventListener('loadedmetadata', play, { once: true });
+  }
+
+  function useHls(){
+    if(started) return;
+    started = true;
+    var H = window.Hls;
+    hls = new H({ maxBufferLength: 24, maxMaxBufferLength: 48, capLevelToPlayerSize: true, enableWorker: true });
     hls.loadSource(SRC);
     hls.attachMedia(reel);
-    hls.on(H.Events.MANIFEST_PARSED, tryPlay);
+    hls.on(H.Events.MANIFEST_PARSED, play);
     hls.on(H.Events.ERROR, function(evt, data){
       if(!data || !data.fatal) return;
-      if(data.type === H.ErrorTypes.NETWORK_ERROR){
-        if(!retried){ retried = true; hls.startLoad(); }
-      } else if(data.type === H.ErrorTypes.MEDIA_ERROR){
-        hls.recoverMediaError();
-      }
+      if(data.type === H.ErrorTypes.NETWORK_ERROR){ if(!retried){ retried = true; hls.startLoad(); } }
+      else if(data.type === H.ErrorTypes.MEDIA_ERROR){ hls.recoverMediaError(); }
     });
     window.__hls = hls;
-    return;
   }
 
-  // Safari / iOS 原生支持 HLS
-  if(reel.canPlayType('application/vnd.apple.mpegurl')){
-    reel.src = SRC;
-    reel.addEventListener('loadedmetadata', tryPlay, { once: true });
+  function pick(){
+    if(started) return;
+    if(window.Hls && window.Hls.isSupported()) useHls();
+    else if(reel.canPlayType('application/vnd.apple.mpegurl')) useNative();
+  }
+
+  if(window.Hls){
+    pick();
+  } else {
+    var s = document.createElement('script');
+    s.src = 'assets/hls.min.js';
+    s.onload = pick;
+    s.onerror = function(){ if(!started) useNative(); };
+    document.head.appendChild(s);
+    setTimeout(function(){ if(!started){ if(window.Hls) pick(); else useNative(); } }, 2500);
   }
 })();
 </script>
