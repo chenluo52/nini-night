@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>制作说明 · 泥泥奇妙夜</title>
+<meta name="description" content="《泥泥奇妙夜》AIGC 全链路制作说明：DeepSeek 生成分镜剧本与提示词，火山剧创平台解析生成镜头，剪映完成精剪成片。">
+<style>
+:root{
+  --paper:#f4efe4; --ink:#1d2a3a; --indigo:#22344d; --deep:#0f1a26;
+  --sage:#8fa0a0; --wood:#7a5a3c; --dawn:#e8c48a;
+  --line:rgba(29,42,58,.14); --line-dark:rgba(244,239,228,.16);
+  --ease:cubic-bezier(.2,.7,.1,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);
+  font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+h1,h2,h3,.serif{font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",serif;font-weight:600}
+:focus-visible{outline:2px solid var(--dawn);outline-offset:3px}
+
+/* 纸张颗粒 */
+body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:60;opacity:.055;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.55'/></svg>");
+  animation:grain 1.2s steps(6) infinite}
+@keyframes grain{
+  0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}
+  60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+
+/* 顶部滚动进度 */
+.scroll-progress{position:fixed;left:0;top:0;right:0;height:2px;z-index:55;background:transparent}
+.scroll-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--wood),var(--dawn))}
+
+/* 顶栏 */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;
+  padding:20px 48px;color:#f4efe4;transition:background .6s var(--ease),padding .6s,color .6s}
+.topbar.solid{background:rgba(244,239,228,.93);color:var(--ink);padding:13px 48px;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 1px 0 rgba(29,42,58,.08)}
+.brand{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;letter-spacing:.18em}
+.brand .seal{width:28px;height:28px;border:1.5px solid currentColor;border-radius:4px;display:grid;place-items:center;font-size:13px;letter-spacing:0;font-family:"Songti SC",serif}
+.nav{display:flex;gap:26px;font-size:13.5px;letter-spacing:.08em}
+.nav a{opacity:.82;position:relative;padding:4px 0;transition:opacity .3s}
+.nav a:hover{opacity:1}
+.nav a::after{content:"";position:absolute;left:0;bottom:-2px;height:1px;width:0;background:currentColor;transition:width .5s var(--ease)}
+.nav a:hover::after{width:100%}
+.menu-btn{display:none;font-size:14px;letter-spacing:.1em}
+.drawer{position:fixed;inset:0;z-index:49;background:rgba(15,26,38,.97);color:#f4efe4;
+  display:none;flex-direction:column;justify-content:center;gap:22px;padding:0 32px;font-size:22px;
+  font-family:"Songti SC",serif;letter-spacing:.08em}
+.drawer.open{display:flex}
+
+/* ============ hero ============ */
+.hero{position:relative;height:100vh;height:100svh;min-height:620px;overflow:hidden;
+  background:radial-gradient(120% 90% at 72% 22%,#1b3047 0%,#12202f 45%,#0b1420 100%);color:#f4efe4}
+.hero .glow{position:absolute;left:50%;top:36%;width:120vw;height:70vh;transform:translate(-50%,-50%);
+  background:radial-gradient(50% 50% at 50% 50%,rgba(232,196,138,.16),transparent 70%);pointer-events:none}
+.hero .waves{position:absolute;left:-10%;right:-10%;bottom:-2%;height:52%;width:120%;opacity:.5;pointer-events:none}
+.hero .fade{position:absolute;left:0;right:0;bottom:-1px;height:22vh;
+  background:linear-gradient(180deg,rgba(244,239,228,0),var(--paper));pointer-events:none}
+.hero-inner{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
+  justify-content:center;padding:0 8vw;max-width:1560px;margin:0 auto}
+.hero .kicker{font-size:12px;letter-spacing:.34em;color:var(--dawn);opacity:0;animation:up 1.2s var(--ease) .2s forwards}
+.hero h1{font-size:clamp(52px,9vw,150px);line-height:1.02;letter-spacing:.1em;margin:22px 0 0;
+  opacity:0;animation:up 1.6s var(--ease) .45s forwards}
+.hero .latin{margin-top:18px;font-size:12px;letter-spacing:.5em;opacity:.5;text-indent:.5em;
+  opacity:0;animation:up 1.4s var(--ease) .8s forwards}
+.hero .lead{margin-top:30px;max-width:560px;font-size:15.5px;line-height:2.05;letter-spacing:.05em;
+  color:rgba(244,239,228,.82);opacity:0;animation:up 1.6s var(--ease) 1.05s forwards}
+.hero .figures{position:absolute;left:8vw;right:8vw;bottom:7vh;z-index:2;display:grid;
+  grid-template-columns:repeat(6,1fr);border-top:1px solid rgba(244,239,228,.18);
+  opacity:0;animation:up 1.6s var(--ease) 1.3s forwards}
+.hero .figures div{padding:20px 0 4px;text-align:center;border-right:1px solid rgba(244,239,228,.1)}
+.hero .figures div:last-child{border-right:none}
+.hero .figures b{display:block;font-family:"Songti SC",serif;font-size:clamp(20px,2.4vw,32px);letter-spacing:.04em}
+.hero .figures span{display:block;margin-top:8px;font-size:10.5px;letter-spacing:.2em;opacity:.55}
+@keyframes up{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.cue{margin-top:38px;font-size:10.5px;letter-spacing:.3em;opacity:.5;display:flex;align-items:center;gap:14px;
+  opacity:0;animation:up 1.4s var(--ease) 1.5s forwards}
+.cue i{width:40px;height:1px;background:linear-gradient(90deg,#f4efe4,rgba(244,239,228,.1))}
+
+/* ============ 通用章节 ============ */
+.sec{position:relative;padding:16vh 8vw;overflow:hidden}
+.wrap{max-width:1240px;margin:0 auto;position:relative;z-index:2}
+.sec-head{display:flex;align-items:flex-end;gap:34px;margin-bottom:6vh}
+.sec-num{font-family:"Songti SC",serif;font-size:clamp(52px,8.5vw,112px);line-height:.78;
+  color:rgba(34,52,77,.09);letter-spacing:.02em;flex:0 0 auto;margin-bottom:2px}
+.kicker{font-size:11.5px;letter-spacing:.34em;color:var(--wood);margin-bottom:14px}
+.sec h2{font-size:clamp(26px,3.3vw,44px);line-height:1.42;letter-spacing:.045em;max-width:820px}
+p{font-size:15.5px;line-height:2.05;letter-spacing:.035em;color:#3e4d5d}
+p + p{margin-top:18px}
+.lead{font-size:16.5px;line-height:2.1;color:#354354;max-width:780px}
+.hr{height:1px;background:var(--line);margin:9vh 0}
+.note{font-size:12.5px;letter-spacing:.06em;color:#7b8794;margin-top:16px}
+
+/* 引言 */
+.quote{max-width:1000px;font-family:"Songti SC","STSong",serif;font-size:clamp(22px,2.6vw,34px);
+  line-height:1.9;letter-spacing:.05em;color:var(--indigo)}
+.quote em{font-style:normal;color:var(--wood)}
+.core{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:9vh;border-top:1px solid var(--line)}
+.core div{padding:34px 30px 34px 0;border-bottom:1px solid var(--line)}
+.core b{display:block;font-family:"Songti SC",serif;font-size:20px;margin-bottom:12px;letter-spacing:.05em}
+.core p{font-size:14.5px;line-height:1.95;color:#4b5967}
+
+/* 工具链 */
+.chain{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8vh;border-top:1px solid var(--line)}
+.tool{padding:38px 32px 40px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);
+  position:relative;transition:background .6s var(--ease)}
+.tool:last-child{border-right:none}
+.tool:hover{background:rgba(255,255,255,.55)}
+.tool .idx{font-size:10.5px;letter-spacing:.26em;color:var(--wood)}
+.tool h3{font-size:22px;margin:14px 0 14px;letter-spacing:.06em}
+.tool p{font-size:14.5px;line-height:1.95;color:#4a5866}
+.tool .out{margin-top:20px;padding-top:14px;border-top:1px dashed var(--line);
+  font-size:12px;letter-spacing:.08em;color:#7a8794}
+
+/* 时间轴 */
+.timeline{margin-top:9vh;position:relative}
+.timeline::before{content:"";position:absolute;left:23px;top:6px;bottom:6px;width:1px;
+  background:linear-gradient(180deg,transparent,var(--line) 5%,var(--line) 95%,transparent)}
+.tl{position:relative;padding:0 0 7vh 76px}
+.tl:last-child{padding-bottom:0}
+.tl .dot{position:absolute;left:15px;top:4px;width:17px;height:17px;border-radius:50%;
+  border:1px solid rgba(122,90,60,.5);background:var(--paper);display:grid;place-items:center}
+.tl .dot::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--dawn)}
+.tl .step{font-size:10.5px;letter-spacing:.26em;color:var(--wood)}
+.tl h3{font-size:clamp(19px,2.1vw,25px);margin:11px 0 14px;letter-spacing:.05em}
+.tl p{max-width:740px;font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tag{font-size:10.5px;letter-spacing:.1em;padding:4px 10px;border:1px solid var(--line);
+  border-radius:2px;color:#5c6875}
+.tag.ai{border-color:rgba(200,160,96,.6);background:rgba(232,196,138,.14);color:#8a6a34}
+.tag.man{border-color:rgba(34,52,77,.22);background:rgba(34,52,77,.05);color:#3d4c5d}
+
+/* 图版 */
+.plate{margin-top:7vh;position:relative;overflow:hidden;border-radius:3px;
+  box-shadow:0 28px 70px rgba(20,32,46,.2);cursor:zoom-in;background:#dfe3e6}
+.plate img{width:100%;transition:transform 1.4s var(--ease)}
+.plate:hover img{transform:scale(1.012)}
+.plate figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 20px 14px;
+  font-size:11.5px;letter-spacing:.12em;color:rgba(255,255,255,.92);
+  background:linear-gradient(transparent,rgba(10,18,28,.85))}
+
+/* 角色场景 */
+.tint{background:#e3eae7}
+.assets-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);
+  border:1px solid var(--line);margin-top:8vh}
+.assets-grid > div{background:#e9edeb;padding:30px 28px}
+.assets-grid h4{font-family:"Songti SC",serif;font-size:17px;letter-spacing:.08em;margin-bottom:14px}
+.assets-grid .count{font-size:11px;letter-spacing:.2em;color:var(--wood);margin-bottom:10px}
+.assets-grid ul{list-style:none}
+.assets-grid li{font-size:14px;line-height:2;color:#44525f;padding-left:14px;position:relative}
+.assets-grid li::before{content:"";position:absolute;left:0;top:12px;width:4px;height:4px;
+  border-radius:50%;background:var(--sage)}
+
+/* 深色区 */
+.dark{background:var(--deep);color:#f4efe4}
+.dark .sec-num{color:rgba(244,239,228,.12)}
+.dark .kicker{color:var(--dawn)}
+.dark p,.dark .lead{color:rgba(244,239,228,.78)}
+.dark .hr{background:var(--line-dark)}
+.dark .tag{border-color:rgba(244,239,228,.2);color:rgba(244,239,228,.7)}
+.lanes{margin-top:8vh;border-top:1px solid var(--line-dark)}
+.lane{display:grid;grid-template-columns:120px 1fr;gap:28px;padding:22px 0;
+  border-bottom:1px solid var(--line-dark)}
+.lane .k{font-size:11px;letter-spacing:.2em;color:var(--dawn);padding-top:4px}
+.lane .v{font-size:14.5px;line-height:1.95;color:rgba(244,239,228,.82)}
+.lane .v b{font-weight:500;color:#f4efe4}
+
+/* 对照与表格 */
+.split{display:grid;grid-template-columns:1fr 1fr;margin-top:7vh;border:1px solid var(--line)}
+.split > div{padding:36px 34px 40px}
+.split > div:first-child{border-right:1px solid var(--line);background:rgba(232,196,138,.09)}
+.split h3{font-size:18px;letter-spacing:.06em;margin-bottom:18px}
+.split ul{list-style:none}
+.split li{position:relative;padding-left:18px;font-size:14.5px;line-height:2;color:#41505f}
+.split li::before{content:"";position:absolute;left:0;top:13px;width:5px;height:5px;border-radius:50%;background:var(--sage)}
+.split > div:first-child li::before{background:#c39a58}
+.ledger{width:100%;border-collapse:collapse;margin-top:7vh;font-size:14px}
+.ledger th{text-align:left;padding:12px 10px;font-weight:500;font-size:10.5px;letter-spacing:.18em;
+  color:var(--wood);border-bottom:1px solid var(--line)}
+.ledger td{padding:15px 10px;border-bottom:1px solid var(--line);line-height:1.8;
+  color:#42505f;vertical-align:top}
+.ledger td:first-child{color:var(--ink);font-weight:500;white-space:nowrap}
+.ledger tr:hover td{background:rgba(255,255,255,.5)}
+
+/* 交付 */
+.spec{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line-dark);
+  border:1px solid var(--line-dark);margin-top:8vh}
+.spec div{padding:26px 22px;background:var(--deep)}
+.spec span{display:block;font-size:10.5px;letter-spacing:.2em;color:rgba(244,239,228,.5);margin-bottom:10px}
+.spec b{font-family:"Songti SC",serif;font-size:17px;font-weight:600;letter-spacing:.04em}
+.back{display:inline-flex;align-items:center;gap:12px;margin-top:9vh;padding:15px 30px;
+  border:1px solid rgba(244,239,228,.3);border-radius:2px;font-size:12.5px;letter-spacing:.22em;
+  transition:background .4s,border-color .4s,color .4s}
+.back:hover{background:var(--dawn);border-color:var(--dawn);color:#16202c}
+
+footer{background:#0b1420;color:rgba(244,239,228,.55);padding:44px 8vw;font-size:11.5px;
+  letter-spacing:.12em;display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;
+  border-top:1px solid rgba(244,239,228,.08)}
+footer a{color:rgba(244,239,228,.8)}
+footer a:hover{color:var(--dawn)}
+
+/* 灯箱 */
+.lightbox{position:fixed;inset:0;z-index:70;background:rgba(8,14,22,.94);display:none;
+  place-items:center;padding:4vh 4vw;cursor:zoom-out}
+.lightbox.open{display:grid}
+.lightbox img{max-width:100%;max-height:92vh;box-shadow:0 40px 100px rgba(0,0,0,.6)}
+.lightbox .close{position:absolute;top:26px;right:32px;font-size:12px;letter-spacing:.2em;color:rgba(244,239,228,.8)}
+
+/* 进场 */
+.reveal{opacity:0;transform:translateY(38px);filter:blur(4px);
+  transition:opacity 1.4s var(--ease),transform 1.4s var(--ease),filter 1.4s var(--ease)}
+.reveal.in{opacity:1;transform:none;filter:none}
+.d1{transition-delay:.12s}.d2{transition-delay:.24s}.d3{transition-delay:.36s}
+
+/* 响应式 */
+@media (max-width:1024px){
+  .sec{padding:12vh 6vw}
+  .chain{grid-template-columns:1fr}
+  .tool{border-right:none}
+  .assets-grid{grid-template-columns:1fr}
+  .split{grid-template-columns:1fr}
+  .split > div:first-child{border-right:none;border-bottom:1px solid var(--line)}
+  .spec{grid-template-columns:1fr 1fr}
+  .hero .figures{grid-template-columns:repeat(3,1fr);gap:1px}
+  .hero .figures div:nth-child(3){border-right:none}
+}
+@media (max-width:900px){
+  .topbar{padding:16px 20px}
+  .topbar.solid{padding:12px 20px}
+  .nav{display:none}
+  .menu-btn{display:block}
+  .hero-inner{padding:0 22px;justify-content:flex-end;padding-bottom:23vh}
+  .hero h1{font-size:clamp(44px,14vw,72px)}
+  .hero .figures{left:22px;right:22px;bottom:5vh}
+  .sec-head{flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:4vh}
+  .sec-num{font-size:44px;line-height:.9;margin-bottom:0}
+  .cue{display:none}
+  .core{grid-template-columns:1fr;margin-top:6vh}
+  .core div{padding:26px 0}
+  .timeline::before{left:8px}
+  .tl{padding-left:40px}
+  .tl .dot{left:0}
+  .lane{grid-template-columns:1fr;gap:8px}
+  .ledger{font-size:13px}
+  .ledger td:first-child{white-space:normal}
+  .quote{font-size:20px}
+  .plate figcaption{font-size:10.5px;padding:20px 14px 12px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .reveal{opacity:1;transform:none;filter:none}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<div class="scroll-progress"><i id="sp"></i></div>
+
+<header class="topbar" id="topbar">
+  <a class="brand" href="index.html"><span class="seal">泥</span>泥泥奇妙夜</a>
+  <nav class="nav" aria-label="页面导航">
+    <a href="#brief">创作命题</a>
+    <a href="#tools">工具链</a>
+    <a href="#process">制作流程</a>
+    <a href="#assets">角色场景</a>
+    <a href="#edit">剪辑工程</a>
+    <a href="#credits">AI 与人工</a>
+  </nav>
+  <button class="menu-btn" onclick="document.getElementById('drawer').classList.toggle('open')">目录</button>
+</header>
+
+<div class="drawer" id="drawer">
+  <a href="#brief">创作命题</a>
+  <a href="#tools">工具链</a>
+  <a href="#process">制作流程</a>
+  <a href="#assets">角色场景</a>
+  <a href="#edit">剪辑工程</a>
+  <a href="#credits">AI 与人工</a>
+  <a href="index.html" style="color:var(--dawn)">← 返回作品首页</a>
+</div>
+
+<!-- ============ hero ============ -->
+<section class="hero" id="top">
+  <div class="glow"></div>
+  <canvas class="waves" id="waves" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <div class="kicker">火蜜桃 · 无锡 AIGC 创新大赛 / AI 内容文化创意赛道</div>
+    <h1>制作说明</h1>
+    <div class="latin">BEHIND THE SCENES</div>
+    <p class="lead">一部 1′43″ 的城市宣传片，从一句创意到成片，中间经过剧本、分镜、提示词、生成、剪辑与混音。<br>这一页把每一步摊开，说明哪些交给 AI，哪些必须由人来判断。</p>
+    <div class="cue">向下浏览制作过程<i></i></div>
+  </div>
+  <div class="figures">
+    <div><b>1′43″</b><span>成片时长</span></div>
+    <div><b>5</b><span>角色设定</span></div>
+    <div><b>8</b><span>场景设定</span></div>
+    <div><b>2</b><span>关键道具</span></div>
+    <div><b>3</b><span>工具节点</span></div>
+    <div><b>16:9</b><span>2560 × 1436</span></div>
+  </div>
+</section>
+
+<!-- ============ 01 创作命题 ============ -->
+<section class="sec" id="brief">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01</div>
+      <div>
+        <div class="kicker">BRIEF</div>
+        <h2>讲好中国故事，也用数字光影讲好一座城。</h2>
+      </div>
+    </div>
+
+    <p class="quote reveal">科技迭代向前，AI 已成为新时代的生产力。善用 AI 讲好中国故事，正当其时；<em>借数字光影诉说无锡故事，大有可为。</em></p>
+
+    <div class="hr"></div>
+
+    <p class="lead reveal">作品紧扣大赛「文化赋能产业、科技激活创意」的核心要求，以无锡两张城市名片为基底：一张是国家级非遗<strong>惠山泥人</strong>，一张是<strong>科创芯片产业</strong>。全片采用「AI 辅助生产 + 人工创意主导」的模式完成，核心创意定为「惠山泥人苏醒，夜游无锡」。</p>
+
+    <div class="core">
+      <div class="reveal">
+        <b>文化传承</b>
+        <p>惠山泥人的双发髻、蓝白襦裙与手绘纹样，是全片最早的视觉记忆；泥人从作坊走向银幕，让非遗形象进入年轻人的语境。</p>
+      </div>
+      <div class="reveal d1">
+        <b>产业表达</b>
+        <p>洁净车间、机械臂与晶圆，是无锡另一面的城市表情。旧手艺与新制造在同一座城市里并行，并不互斥。</p>
+      </div>
+      <div class="reveal d2">
+        <b>城市辨识度</b>
+        <p>京杭大运河与三阳广场、惠山古镇街巷、泥人博物馆、惠山溪河畔、城市天际线，构成本片的在地坐标。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 工具链 ============ -->
+<section class="sec" id="tools" style="padding-top:6vh">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02</div>
+      <div>
+        <div class="kicker">TOOLCHAIN</div>
+        <h2>三个节点，一条从文字到成片的流水线。</h2>
+      </div>
+    </div>
+
+    <div class="chain">
+      <div class="tool reveal">
+        <div class="idx">01 / 文本</div>
+        <h3>DeepSeek</h3>
+        <p>选题方向推演、剧本初稿、分镜拆解与画面提示词的文字生产。所有输出的第一版都当作草稿，用于快速试探方向。</p>
+        <div class="out">产出：分镜剧本 · 场景描述 · 提示词初稿</div>
+      </div>
+      <div class="tool reveal d1">
+        <div class="idx">02 / 影像</div>
+        <h3>火山剧创平台</h3>
+        <p>以 Agent 剧本解析功能读取分镜文本，生成每场的画面提示词与旁白，再据此生成分镜画面与视频片段，是画面的主要生产环节。</p>
+        <div class="out">产出：分镜画面 · 镜头素材 · 旁白音轨</div>
+      </div>
+      <div class="tool reveal d2">
+        <div class="idx">03 / 成片</div>
+        <h3>剪映</h3>
+        <p>全片最终整合：多轨编排、转场与节奏卡点、色调与质感统一、字幕与音效铺陈，输出可提交的成片文件。</p>
+        <div class="out">产出：1′43″ 成片 · 多轨工程 · 字幕</div>
+      </div>
+    </div>
+
+    <p class="note reveal">工具只决定下限。方向上真正起作用的是人的判断：哪些镜头留、哪句话改、哪种风格统一。</p>
+  </div>
+</section>
+
+<!-- ============ 03 制作流程 ============ -->
+<section class="sec" id="process" style="padding-top:6vh">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03</div>
+      <div>
+        <div class="kicker">PROCESS</div>
+        <h2>六步，把碎片素材变成完整叙事。</h2>
+      </div>
+    </div>
+
+    <div class="timeline">
+      <div class="tl reveal">
+        <div class="dot"></div>
+        <div class="step">STEP 01</div>
+        <h3>题材定位与定稿</h3>
+        <p>先围绕赛事关键词拆解创作方向，锚定「文化传承 + 产业表达」双核心，最终选取惠山泥人与无锡芯片产业作为创作内核。借助 AI 做选题方向推演，再由人拍板定稿——避免陷入「非遗就该古色古香」的惯性。</p>
+        <div class="tags"><span class="tag ai">AI 辅助推演</span><span class="tag man">人工定稿</span></div>
+      </div>
+
+      <div class="tl reveal">
+        <div class="dot"></div>
+        <div class="step">STEP 02</div>
+        <h3>剧本原创重构与迭代</h3>
+        <p>剧本初稿由 AI 生成，但初稿缺少故事脉络、镜头松散、画面偏虚幻空灵，因此做了三处全量原创修改：补全「泥泥替老匠人看看现代无锡」的情感主线，以「苏醒—游历—见证—传承」串起全部分镜；把场景设定从抽象意象改为写实城市与非遗生活质感；重塑角色审美，在保留惠山泥人传统特征的基础上，调整为可爱治愈的手绘风格，形成专属 IP「泥泥」。</p>
+        <div class="tags"><span class="tag ai">AI 初稿</span><span class="tag man">人工全量改写</span></div>
+      </div>
+
+      <div class="tl reveal">
+        <div class="dot"></div>
+        <div class="step">STEP 03</div>
+        <h3>AIGC 镜头生成与提示词调校</h3>
+        <p>成片镜头依托火山剧创平台的 Agent 剧本解析功能完成基础生产，但没有直接使用自动生成结果，而是逐节点二次优化：把 Agent 自动生成的人物旁白全部重写，将浅层观光式台词统一为「传承匠人初心、见证城市新生」的表达；在画面提示词里统一强化手绘笔触、纸感肌理与治愈童话色彩，让不同批次生成的镜头在全片范围内保持同一种质感。</p>
+        <div class="tags"><span class="tag ai">AI 生成镜头</span><span class="tag man">逐节点重写提示词与旁白</span></div>
+      </div>
+
+      <div class="tl reveal">
+        <div class="dot"></div>
+        <div class="step">STEP 04</div>
+        <h3>片头片尾原创视觉</h3>
+        <p>在全片统一手绘质感的前提下，首尾两段自主设计，节奏与风格由人工把控：片头用极简纯白背景，让泥泥从画面左侧缓步走入，克制地引出主题；片尾承接正片最终镜头，平滑转场为手绘定格帧，浮现主题标语「惠山泥，新锡芯」，收束立意。</p>
+        <div class="tags"><span class="tag man">原创设计</span><span class="tag man">人工把控节奏</span></div>
+      </div>
+
+      <div class="tl reveal">
+        <div class="dot"></div>
+        <div class="step">STEP 05</div>
+        <h3>音频体系全量重构</h3>
+        <p>音频没有直接采用 AI 生成的成套音效，而是全量筛选与重构：只保留少量贴合场景的原生细节音（匠人擦汗、纺织动线），其余音轨静音重置；BGM 与环境音从淘音网、剪映正版素材库中按童话国风调性重新挑选；人物旁白单独通过平台语音生成工具精细调校，确保情绪贴合、吐字清晰、音画同步。</p>
+        <div class="tags"><span class="tag ai">AI 语音合成</span><span class="tag man">人工选曲与调校</span></div>
+      </div>
+
+      <div class="tl reveal">
+        <div class="dot"></div>
+        <div class="step">STEP 06</div>
+        <h3>后期精剪与质感统一</h3>
+        <p>最终整合与精修在剪映完成：BGM 节奏卡点、镜头转场顺滑处理、人声与音效与背景音乐的分贝分层调控，并统一全片的色调、光影与手绘质感，保证画风连贯、节奏流畅后输出成片。</p>
+        <div class="tags"><span class="tag man">剪辑 · 混音 · 调色</span></div>
+      </div>
+    </div>
+
+    <div class="hr"></div>
+    <p class="lead reveal">全片最重要的一次结构调整，是把原方案「正片 3D 动画 + 首尾 2D 手绘」的差异化结构，改为<strong>全片统一手绘质感</strong>，并在题材、角色、提示词、片头片尾与后期中同步强化。质感统一之后，AI 生成的多批次素材才会被看成同一部作品。</p>
+  </div>
+</section>
+
+<!-- ============ 04 角色 场景 道具 ============ -->
+<section class="sec tint" id="assets">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04</div>
+      <div>
+        <div class="kicker">ASSETS</div>
+        <h2>角色、场景、道具，先建资产再做镜头。</h2>
+      </div>
+    </div>
+
+    <p class="lead reveal">为了压住 AI 生成的角色漂移，开拍前先建立一套可复用的形象资产：同一角色固定造型与配色，同一场景固定光线与建筑关系，镜头再从中派生。下面是创作画布中的实际结构——5 个角色形象、8 个场景、2 件关键道具，各自与分镜建立对应关系。</p>
+
+    <div class="assets-grid reveal">
+      <div>
+        <div class="count">CHARACTERS · 5</div>
+        <h4>角色</h4>
+        <ul>
+          <li>泥泥 · 主形象（可爱治愈手绘风）</li>
+          <li>泥泥 · 惠山泥人少女像（蓝白襦裙）</li>
+          <li>老匠人 · 主形象</li>
+          <li>绣娘 · 主形象</li>
+          <li>泥人摆件群像（未命名角色）</li>
+        </ul>
+      </div>
+      <div>
+        <div class="count">SCENES · 8</div>
+        <h4>场景</h4>
+        <ul>
+          <li>京杭大运河与三阳广场</li>
+          <li>城市天际线</li>
+          <li>惠山古镇街巷</li>
+          <li>惠山泥人博物馆展厅</li>
+          <li>惠山溪河畔</li>
+          <li>无名白色厂房 · 洁净车间</li>
+          <li>老宅作坊</li>
+          <li>泥人文创店铺</li>
+        </ul>
+      </div>
+      <div>
+        <div class="count">PROPS · 2</div>
+        <h4>关键道具</h4>
+        <ul>
+          <li>晶圆：非遗与芯片产业的视觉接点</li>
+          <li>蓝白布服饰品：泥人纹样的现代转译</li>
+        </ul>
+        <p style="margin-top:16px;font-size:13.5px;line-height:1.9;color:#4b5967">两件道具承担全片的「古今」对位：一端是泥，一端是硅。</p>
+      </div>
+    </div>
+
+    <figure class="plate reveal" data-full="assets/process-canvas.jpg">
+      <img src="assets/process-canvas.jpg" alt="创作画布：角色、场景、道具与分镜的对应关系" loading="lazy">
+      <figcaption>创作画布 · 角色 5 / 场景 8 / 道具 2 与分镜 01—10 的关联结构（点击放大）</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ 05 剪辑工程 ============ -->
+<section class="sec dark" id="edit">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05</div>
+      <div>
+        <div class="kicker">EDITING</div>
+        <h2>成片的骨架，其实在一个多轨工程里。</h2>
+      </div>
+    </div>
+
+    <p class="lead reveal">剪映工程总长 01:43:27。上层是画面，下层是声音，两条线各自分层，靠节奏点对齐。</p>
+
+    <div class="lanes reveal">
+      <div class="lane">
+        <div class="k">V2 · 主画面</div>
+        <div class="v"><b>分镜 1—8</b> 主体镜头依次排布：展厅、进入、现代、回忆、绣娘、芯片、片尾，按「苏醒—游历—见证—传承」的顺序推进。</div>
+      </div>
+      <div class="lane">
+        <div class="k">V1 · 补充层</div>
+        <div class="v">转场用的补分辨率素材与备用镜头，用来填缝、拉长呼吸，或在主镜头过短时补足节奏。</div>
+      </div>
+      <div class="lane">
+        <div class="k">A1 · 音乐</div>
+        <div class="v"><b>古风温馨幸福叙事 · 中国风仙侠流行音乐</b>，全片情绪底色，按镜头情绪起落做卡点。</div>
+      </div>
+      <div class="lane">
+        <div class="k">A2 · 旁白与音效</div>
+        <div class="v">泥泥台词与老匠人旁白逐句铺陈；环境音包括<b>惠山古镇市井声、京杭大运河、桥上驳船、清晨、无人机飞回</b>等，构成城市的听觉背景。</div>
+      </div>
+      <div class="lane">
+        <div class="k">A3 · 动作音</div>
+        <div class="v">脚步与动作细节音单独成轨，用来实现在画面上的落点，而不是糊在人声里。</div>
+      </div>
+    </div>
+
+    <figure class="plate reveal" data-full="assets/process-timeline.jpg">
+      <img src="assets/process-timeline.jpg" alt="剪映工程时间线：画面轨与音频轨的分层结构" loading="lazy">
+      <figcaption>剪映工程时间线 · 画面轨与音频轨分层，长度 01:43:27（点击放大）</figcaption>
+    </figure>
+
+    <p class="note reveal">画面决定观众信不信，声音决定观众在不在。分轨混音是本片投入时间最多的后期环节之一。</p>
+  </div>
+</section>
+
+<!-- ============ 06 AI 与人工 ============ -->
+<section class="sec" id="credits">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06</div>
+      <div>
+        <div class="kicker">DISCLOSURE</div>
+        <h2>哪些是 AI 生成的，哪些是人做的。</h2>
+      </div>
+    </div>
+
+    <p class="lead reveal">按大赛「作品须原创、真实、可验证，并明确标注使用 AI 生成或辅助生成的环节」的要求，本页把生产分工逐项列出，供专家查验。</p>
+
+    <div class="split">
+      <div class="reveal">
+        <h3>AI 参与的环节</h3>
+        <ul>
+          <li>选题方向的推演与比选</li>
+          <li>剧本初稿、分镜拆解、提示词初稿</li>
+          <li>分镜画面与视频镜头的生成</li>
+          <li>旁白语音的合成</li>
+          <li>少量场景细节的扩展补全</li>
+        </ul>
+      </div>
+      <div class="reveal d1">
+        <h3>人工主导的环节</h3>
+        <ul>
+          <li>题材定位与最终定稿</li>
+          <li>叙事主线的原创设计（替老匠人看新无锡）</li>
+          <li>角色形象重塑与手绘风格统一</li>
+          <li>旁白全部重写、提示词逐节点调校</li>
+          <li>片头片尾原创设计</li>
+          <li>选曲、音效重建、混音与精剪</li>
+        </ul>
+      </div>
+    </div>
+
+    <table class="ledger reveal">
+      <thead>
+        <tr><th>环节</th><th>生产方式</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>剧本与分镜</td><td>AI 初稿 + 人工全量改写</td><td>叙事主线、场景写实基调、角色审美均由人工重新定义</td></tr>
+        <tr><td>画面与镜头</td><td>AI 生成 + 人工筛选调校</td><td>火山剧创平台 Agent 解析生成，逐节点重写提示词后重出</td></tr>
+        <tr><td>角色形象</td><td>人工设定 + AI 出图</td><td>先建 5 个形象资产，再据资产派生镜头，控制角色漂移</td></tr>
+        <tr><td>旁白</td><td>AI 语音合成 + 人工改写与调校</td><td>台词全部重写，语速与情绪逐句调整</td></tr>
+        <tr><td>音乐与音效</td><td>正版素材库选配</td><td>BGM 与环境音来自淘音网、剪映正版素材库</td></tr>
+        <tr><td>剪辑、调色、输出</td><td>人工完成</td><td>剪映多轨工程，统一色调与手绘质感</td></tr>
+      </tbody>
+    </table>
+
+    <p class="note reveal">片中未使用未经授权的第三方影像、音乐或字体素材；旁白为本片原创文案。</p>
+  </div>
+</section>
+
+<!-- ============ 07 交付 ============ -->
+<section class="sec dark" id="deliver" style="padding-bottom:12vh">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07</div>
+      <div>
+        <div class="kicker">DELIVERY</div>
+        <h2>成片规格与提交信息。</h2>
+      </div>
+    </div>
+
+    <div class="spec reveal">
+      <div><span>片长</span><b>1′43″</b></div>
+      <div><span>画幅</span><b>16 : 9</b></div>
+      <div><span>分辨率</span><b>2560 × 1436</b></div>
+      <div><span>编码</span><b>H.264 / AAC</b></div>
+      <div><span>语言</span><b>中文旁白</b></div>
+      <div><span>赛道</span><b>AI 内容文化创意</b></div>
+      <div><span>类型</span><b>AIGC 城市宣传片</b></div>
+      <div><span>出品</span><b>陈昱霖</b></div>
+    </div>
+
+    <a class="back" href="index.html">返回作品首页 · 观看成片 →</a>
+  </div>
+</section>
+
+<footer>
+  <div>泥泥奇妙夜 · 火蜜桃无锡 AIGC 创新大赛参赛作品 · 制作说明</div>
+  <div>出品 陈昱霖 · <a href="index.html">作品首页</a></div>
+</footer>
+
+<div class="lightbox" id="lightbox">
+  <div class="close">关闭 ✕</div>
+  <img id="lbImg" alt="">
+</div>
+
+<script>
+(function(){
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var topbar = document.getElementById('topbar');
+  var sp = document.getElementById('sp');
+
+  // 顶栏状态 + 阅读进度
+  function onScroll(){
+    var y = window.scrollY;
+    topbar.classList.toggle('solid', y > 60);
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    sp.style.width = (h > 0 ? Math.min(100, (y / h) * 100) : 0) + '%';
+    if(reduce) return;
+    // 图片与区块视差
+    document.querySelectorAll('[data-parallax]').forEach(function(el){
+      var r = el.getBoundingClientRect();
+      var k = parseFloat(el.getAttribute('data-parallax')) || 0;
+      var c = r.top + r.height / 2 - window.innerHeight / 2;
+      if(Math.abs(c) < window.innerHeight * 1.5){
+        el.style.transform = 'translate3d(0,' + (c * k).toFixed(1) + 'px,0)';
+      }
+    });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  // 进场
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+    });
+  }, {threshold:0.12, rootMargin:'0px 0px -8% 0px'});
+  document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+  if(reduce) document.querySelectorAll('.reveal').forEach(function(el){ el.classList.add('in'); });
+
+  // 移动端目录
+  document.querySelectorAll('#drawer a').forEach(function(a){
+    a.addEventListener('click', function(){ document.getElementById('drawer').classList.remove('open'); });
+  });
+
+  // 图版灯箱
+  var lb = document.getElementById('lightbox');
+  var lbImg = document.getElementById('lbImg');
+  document.querySelectorAll('.plate').forEach(function(fig){
+    fig.addEventListener('click', function(){
+      lbImg.src = fig.getAttribute('data-full') || fig.querySelector('img').src;
+      lb.classList.add('open');
+    });
+  });
+  function closeLb(){ lb.classList.remove('open'); lbImg.src = ''; }
+  lb.addEventListener('click', closeLb);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeLb(); });
+
+  // hero 水波
+  var canvas = document.getElementById('waves');
+  if(canvas){
+    var ctx = canvas.getContext('2d'), w, h, t = 0;
+    function size(){
+      var r = canvas.getBoundingClientRect();
+      w = canvas.width = Math.max(1, r.width * devicePixelRatio);
+      h = canvas.height = Math.max(1, r.height * devicePixelRatio);
+    }
+    size(); window.addEventListener('resize', size);
+    function draw(){
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineWidth = 1 * devicePixelRatio;
+      for(var i = 0; i < 9; i++){
+        var a = (0.05 + i * 0.012).toFixed(3);
+        ctx.strokeStyle = 'rgba(232,196,138,' + a + ')';
+        ctx.beginPath();
+        for(var x = 0; x <= w; x += 10){
+          var y = h * (0.16 + i * 0.095)
+            + Math.sin(x * 0.0032 * devicePixelRatio + t * 0.01 + i) * 13 * devicePixelRatio
+            + Math.sin(x * 0.0091 + t * 0.006 + i * 2) * 4 * devicePixelRatio;
+          x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+      t += 1;
+      if(!reduce) requestAnimationFrame(draw);
+    }
+    draw();
+  }
+})();
+</script>
+</body>
+</html>
