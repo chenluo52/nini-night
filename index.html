@@ -559,14 +559,7 @@ footer a{text-decoration:underline;text-underline-offset:4px}
     if(p && p.catch) p.catch(function(){ /* 自动播放被浏览器拦截时，等用户点播放 */ });
   }
 
-  // Safari / iOS 原生支持 HLS
-  if(reel.canPlayType('application/vnd.apple.mpegurl')){
-    reel.src = SRC;
-    reel.addEventListener('loadedmetadata', tryPlay, { once: true });
-    reel.addEventListener('volumechange', tryPlay, { once: true });
-    return;
-  }
-
+  // 优先 hls.js（Chrome/Edge/Firefox），Safari 才走原生 HLS
   var H = window.Hls;
   if(H && H.isSupported()){
     var hls = new H({
@@ -587,6 +580,13 @@ footer a{text-decoration:underline;text-underline-offset:4px}
       }
     });
     window.__hls = hls;
+    return;
+  }
+
+  // Safari / iOS 原生支持 HLS
+  if(reel.canPlayType('application/vnd.apple.mpegurl')){
+    reel.src = SRC;
+    reel.addEventListener('loadedmetadata', tryPlay, { once: true });
   }
 })();
 </script>
